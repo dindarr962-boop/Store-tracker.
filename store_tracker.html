@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Tracker — Item Code, Size &amp; Qty</title>
+  <meta name="description" content="Simple store stock tracker with image upload, item code, size, quantity, and fast add/subtract stock controls." />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    .tint-primary {
+      background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+      color: var(--primary);
+    }
+    .tint-success {
+      background-color: color-mix(in srgb, var(--success) 14%, transparent);
+      color: var(--success);
+    }
+    .tint-warning {
+      background-color: color-mix(in srgb, var(--warning) 16%, transparent);
+      color: var(--warning);
+    }
+    .tint-error {
+      background-color: color-mix(in srgb, var(--error) 14%, transparent);
+      color: var(--error);
+    }
+
+    .surface-hover:hover {
+      background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      transition: opacity 0.14s ease, transform 0.1s ease;
+    }
+    .btn-primary:hover {
+      opacity: 0.92;
+    }
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      background-color: var(--secondary);
+      color: var(--secondary-foreground);
+      border: 1px solid var(--border);
+      transition: background-color 0.14s ease, transform 0.1s ease;
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--foreground) 8%, var(--secondary));
+    }
+    .btn-secondary:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn-sub {
+      background-color: color-mix(in srgb, var(--error) 12%, transparent);
+      color: var(--error);
+      border: 1px solid color-mix(in srgb, var(--error) 28%, transparent);
+      transition: background-color 0.14s ease, transform 0.1s ease;
+    }
+    .btn-sub:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--error) 20%, transparent);
+    }
+    .btn-sub:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn-add {
+      background-color: color-mix(in srgb, var(--success) 13%, transparent);
+      color: var(--success);
+      border: 1px solid color-mix(in srgb, var(--success) 28%, transparent);
+      transition: background-color 0.14s ease, transform 0.1s ease;
+    }
+    .btn-add:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--success) 22%, transparent);
+    }
+    .btn-add:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn-ghost {
+      background-color: transparent;
+      color: var(--muted-foreground);
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+    .btn-ghost:hover {
+      background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+      color: var(--foreground);
+    }
+
+    .input-field {
+      background-color: var(--background);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .input-field::placeholder {
+      color: var(--placeholder);
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent);
+    }
+
+    .filter-chip {
+      border: 1px solid var(--border);
+      color: var(--muted-foreground);
+      background-color: transparent;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .filter-chip[aria-pressed="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+
+    .upload-slot {
+      border: 1px dashed var(--border);
+      background-color: var(--background);
+      color: var(--muted-foreground);
+      transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+    }
+    .upload-slot:hover {
+      border-color: var(--primary);
+      color: var(--foreground);
+      background-color: color-mix(in srgb, var(--primary) 6%, var(--background));
+    }
+
+    .modal-backdrop {
+      background-color: color-mix(in srgb, var(--background) 68%, transparent);
+      backdrop-filter: blur(4px);
+    }
+
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+
+  <!-- Hidden file input for 1-click per-row photo upload -->
+  <input id="rowImageInput" type="file" accept="image/*" class="hidden" />
+
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5 min-w-0">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-lg sm:text-xl font-semibold tracking-tight">Stock Tracker</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular-nums" id="headerStats">0 items · 0 total qty</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="downloadAppBtn" type="button" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          Download (.html)
+        </button>
+        <button id="exportCsvBtn" type="button" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5">
+          CSV
+        </button>
+        <button id="clearAllBtn" type="button" class="btn-ghost px-2.5 py-1.5 rounded-lg text-xs font-medium hover:text-[var(--error)]">
+          Clear All
+        </button>
+      </div>
+    </header>
+
+    <!-- Summary Strip -->
+    <section aria-label="Stock summary" class="grid grid-cols-3 gap-2.5 sm:gap-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-3.5 min-w-0">
+        <div class="text-xs text-[var(--muted-foreground)]">Items</div>
+        <div id="statItems" class="text-lg sm:text-2xl font-semibold tabular-nums mt-0.5">0</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-3.5 min-w-0">
+        <div class="text-xs text-[var(--muted-foreground)]">Total Qty</div>
+        <div id="statTotalQty" class="text-lg sm:text-2xl font-semibold tabular-nums mt-0.5">0</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-3.5 min-w-0">
+        <div class="text-xs text-[var(--muted-foreground)]">Out / Low</div>
+        <div id="statLowOut" class="text-lg sm:text-2xl font-semibold tabular-nums mt-0.5">0</div>
+      </div>
+    </section>
+
+    <!-- Quick Add Item Bar -->
+    <section aria-label="Add stock item" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4">
+      <form id="addItemForm" class="flex flex-col sm:flex-row sm:items-end gap-2.5">
+        <!-- Photo picker -->
+        <div class="space-y-1 shrink-0">
+          <span class="block text-xs font-medium text-[var(--muted-foreground)]">Photo</span>
+          <div class="flex items-center gap-2">
+            <div class="relative w-10 h-10 shrink-0">
+              <label for="addImageInput" id="addImageSlot" title="Upload item image" class="upload-slot w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer overflow-hidden">
+                <svg id="addImageIcon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+                </svg>
+                <img id="addImagePreview" alt="Selected item preview" class="hidden w-full h-full object-cover" />
+              </label>
+              <button id="clearAddImageBtn" type="button" title="Remove photo" aria-label="Remove photo" class="hidden absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[var(--foreground)] text-[var(--background)] flex items-center justify-center text-xs leading-none">×</button>
+              <input id="addImageInput" type="file" accept="image/*" class="hidden" />
+            </div>
+            <label for="addImageInput" class="sm:hidden text-xs text-[var(--muted-foreground)] cursor-pointer hover:text-[var(--foreground)]">Upload image (optional)</label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2.5 flex-1 items-end min-w-0">
+          <div class="col-span-12 sm:col-span-5 space-y-1">
+            <label for="addCode" class="block text-xs font-medium text-[var(--muted-foreground)]">Item Code</label>
+            <input id="addCode" type="text" required placeholder="e.g. A-101" autocomplete="off" class="input-field w-full h-10 px-3 rounded-lg text-sm font-mono uppercase" />
+          </div>
+          <div class="col-span-6 sm:col-span-3 space-y-1">
+            <label for="addSize" class="block text-xs font-medium text-[var(--muted-foreground)]">Size</label>
+            <input id="addSize" type="text" list="sizeSuggestions" required placeholder="e.g. M, 42" autocomplete="off" class="input-field w-full h-10 px-3 rounded-lg text-sm uppercase" />
+            <datalist id="sizeSuggestions">
+              <option value="XS"></option>
+              <option value="S"></option>
+              <option value="M"></option>
+              <option value="L"></option>
+              <option value="XL"></option>
+              <option value="XXL"></option>
+              <option value="38"></option>
+              <option value="39"></option>
+              <option value="40"></option>
+              <option value="41"></option>
+              <option value="42"></option>
+              <option value="43"></option>
+              <option value="44"></option>
+            </datalist>
+          </div>
+          <div class="col-span-6 sm:col-span-2 space-y-1">
+            <label for="addQty" class="block text-xs font-medium text-[var(--muted-foreground)]">Qty</label>
+            <input id="addQty" type="number" min="0" step="1" value="1" required class="input-field w-full h-10 px-3 rounded-lg text-sm tabular-nums" />
+          </div>
+          <div class="col-span-12 sm:col-span-2">
+            <button type="submit" class="btn-primary w-full h-10 px-3 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-1">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              Add
+            </button>
+          </div>
+        </div>
+      </form>
+      <p class="text-xs text-[var(--muted-foreground)] mt-2">Click any item photo slot to upload or preview. Same Item Code + Size merges qty automatically.</p>
+    </section>
+
+    <!-- Search & Filters -->
+    <section aria-label="Search and filter" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div class="relative flex-1 min-w-0">
+        <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+        </svg>
+        <input id="searchInput" type="search" placeholder="Search item code or size..." class="input-field w-full pl-9 pr-3 py-2 rounded-lg text-sm" />
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <button type="button" data-filter="all" aria-pressed="true" class="filter-chip px-2.5 py-1.5 rounded-lg text-xs font-medium">All</button>
+        <button type="button" data-filter="low" aria-pressed="false" class="filter-chip px-2.5 py-1.5 rounded-lg text-xs font-medium">Low (≤5)</button>
+        <button type="button" data-filter="out" aria-pressed="false" class="filter-chip px-2.5 py-1.5 rounded-lg text-xs font-medium">Out (0)</button>
+        <select id="sortSelect" aria-label="Sort items" class="input-field px-2.5 py-1.5 rounded-lg text-xs">
+          <option value="code">Code A–Z</option>
+          <option value="qty-asc">Qty: Low → High</option>
+          <option value="qty-desc">Qty: High → Low</option>
+          <option value="recent">Recently Updated</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Desktop Table -->
+    <section class="hidden md:block bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border)] text-xs font-medium text-[var(--muted-foreground)]">
+              <th class="py-3 pl-4 pr-2 w-16">Photo</th>
+              <th class="py-3 px-3">Item Code</th>
+              <th class="py-3 px-3">Size</th>
+              <th class="py-3 px-3 text-right">Qty</th>
+              <th class="py-3 px-4">Subtract / Add Stock</th>
+              <th class="py-3 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="stockTableBody" class="divide-y divide-[var(--card-border)] text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Mobile Cards -->
+    <section id="stockMobileList" class="md:hidden space-y-2.5"></section>
+
+    <!-- Empty State -->
+    <section id="emptyState" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-8 text-center space-y-2">
+      <p class="text-sm font-medium" id="emptyTitle">No items found</p>
+      <p class="text-xs text-[var(--muted-foreground)]" id="emptySubtitle">Add an Item Code, Size, and Qty above to start tracking stock.</p>
+    </section>
+
+  </div>
+
+  <!-- Edit Modal -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl w-full max-w-sm shadow-xl" style="animation: slideUp 0.15s ease-out;">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+        <h2 id="editModalTitle" class="text-sm font-semibold">Edit Item</h2>
+        <button id="closeEditModalBtn" type="button" class="btn-ghost p-1 rounded-md" aria-label="Close">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="editItemForm" class="p-5 space-y-3.5">
+        <input type="hidden" id="editId" />
+
+        <!-- Image editor -->
+        <div class="flex items-center gap-3">
+          <div class="w-16 h-16 rounded-lg border border-[var(--border)] bg-[var(--background)] overflow-hidden flex items-center justify-center shrink-0">
+            <img id="editImagePreview" alt="Item preview" class="hidden w-full h-full object-cover" />
+            <svg id="editImagePlaceholder" class="w-6 h-6 text-[var(--muted-foreground)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+            </svg>
+          </div>
+          <div class="space-y-1.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <label for="editImageInput" class="btn-secondary px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer">Upload Photo</label>
+              <button id="removeEditImageBtn" type="button" class="hidden btn-ghost px-2 py-1.5 rounded-lg text-xs hover:text-[var(--error)]">Remove</button>
+              <input id="editImageInput" type="file" accept="image/*" class="hidden" />
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Auto-resized for fast local storage</p>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label for="editCode" class="block text-xs font-medium text-[var(--muted-foreground)]">Item Code</label>
+          <input id="editCode" type="text" required class="input-field w-full px-3 py-2 rounded-lg text-sm font-mono uppercase" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="editSize" class="block text-xs font-medium text-[var(--muted-foreground)]">Size</label>
+            <input id="editSize" type="text" list="sizeSuggestions" required class="input-field w-full px-3 py-2 rounded-lg text-sm uppercase" />
+          </div>
+          <div class="space-y-1">
+            <label for="editQty" class="block text-xs font-medium text-[var(--muted-foreground)]">Qty</label>
+            <input id="editQty" type="number" min="0" step="1" required class="input-field w-full px-3 py-2 rounded-lg text-sm tabular-nums" />
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-[var(--card-border)]">
+          <button id="cancelEditBtn" type="button" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium">Cancel</button>
+          <button type="submit" class="btn-primary px-3.5 py-1.5 rounded-lg text-xs font-medium">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="imageModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="imageModalTitle">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl w-full max-w-md overflow-hidden shadow-xl" style="animation: slideUp 0.15s ease-out;">
+      <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between gap-2">
+        <div id="imageModalTitle" class="text-sm font-semibold font-mono truncate"></div>
+        <button id="closeImageModalBtn" type="button" class="btn-ghost p-1 rounded-md shrink-0" aria-label="Close">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-4 bg-[var(--background)] flex items-center justify-center">
+        <img id="lightboxImg" alt="Item photo" class="max-h-[60vh] max-w-full rounded-lg object-contain" />
+      </div>
+      <div class="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
+        <button id="lightboxRemoveBtn" type="button" class="btn-ghost px-2.5 py-1.5 rounded-lg text-xs hover:text-[var(--error)]">Remove Photo</button>
+        <div class="flex items-center gap-2">
+          <button id="lightboxReplaceBtn" type="button" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium">Change Photo</button>
+          <button id="lightboxDoneBtn" type="button" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-80 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "simple_stock_tracker_v1";
+      const LOW_THRESHOLD = 5;
+      const MAX_IMG_DIM = 400;
+
+      function createSampleItems() {
+        const now = Date.now();
+        return [
+          { id: "i1", code: "TS-101", size: "M", qty: 14, image: "", updatedAt: now - 5000 },
+          { id: "i2", code: "TS-101", size: "L", qty: 4, image: "", updatedAt: now - 4000 },
+          { id: "i3", code: "JN-204", size: "32", qty: 9, image: "", updatedAt: now - 3000 },
+          { id: "i4", code: "SH-305", size: "42", qty: 0, image: "", updatedAt: now - 2000 },
+          { id: "i5", code: "HD-110", size: "XL", qty: 18, image: "", updatedAt: now - 1000 }
+        ];
+      }
+
+      function loadItems() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createSampleItems();
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return createSampleItems();
+          return parsed;
+        } catch (e) {
+          return createSampleItems();
+        }
+      }
+
+      let items = loadItems();
+      let filterMode = "all";
+      let searchQuery = "";
+      let sortMode = "code";
+
+      let pendingAddImage = "";
+      let pendingEditImage = "";
+      let rowUploadTargetId = null;
+      let lightboxItemId = null;
+
+      function saveItems() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+          return true;
+        } catch (e) {
+          showToast("Browser storage is full — try removing unused photos");
+          return false;
+        }
+      }
+
+      function uid() {
+        return "it_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      // Client-side image resize & compression so many photos fit smoothly in localStorage
+      function compressImageFile(file) {
+        return new Promise((resolve, reject) => {
+          if (!file || !file.type.startsWith("image/")) {
+            reject(new Error("Please select an image file"));
+            return;
+          }
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("Could not read image"));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error("Invalid image file"));
+            img.onload = () => {
+              let w = img.naturalWidth || img.width;
+              let h = img.naturalHeight || img.height;
+              if (w > MAX_IMG_DIM || h > MAX_IMG_DIM) {
+                if (w >= h) {
+                  h = Math.round((h * MAX_IMG_DIM) / w);
+                  w = MAX_IMG_DIM;
+                } else {
+                  w = Math.round((w * MAX_IMG_DIM) / h);
+                  h = MAX_IMG_DIM;
+                }
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = Math.max(1, w);
+              canvas.height = Math.max(1, h);
+              const ctx = canvas.getContext("2d");
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL("image/jpeg", 0.8));
+            };
+            img.src = String(reader.result);
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function showToast(message, undoFn) {
+        const container = document.getElementById("toastContainer");
+        const el = document.createElement("div");
+        el.className = "pointer-events-auto bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3 text-xs sm:text-sm";
+        el.style.animation = "slideUp 0.15s ease-out";
+
+        const span = document.createElement("span");
+        span.className = "min-w-0 truncate";
+        span.textContent = message;
+        el.appendChild(span);
+
+        if (typeof undoFn === "function") {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "text-xs font-semibold text-[var(--link)] hover:underline shrink-0";
+          btn.textContent = "Undo";
+          btn.addEventListener("click", () => {
+            undoFn();
+            el.remove();
+          });
+          el.appendChild(btn);
+        }
+
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.2s ease";
+          setTimeout(() => el.remove(), 220);
+        }, 4000);
+      }
+
+      function qtyBadgeClass(qty) {
+        if (qty <= 0) return "tint-error";
+        if (qty <= LOW_THRESHOLD) return "tint-warning";
+        return "tint-success";
+      }
+
+      function renderThumbHtml(item, sizeClasses) {
+        if (item.image) {
+          return `
+            <button type="button" data-action="preview-image" data-id="${item.id}" title="View or change photo" class="${sizeClasses} rounded-lg border border-[var(--border)] overflow-hidden shrink-0 block cursor-pointer hover:opacity-90 transition-opacity">
+              <img src="${item.image}" alt="${escapeHtml(item.code)} size ${escapeHtml(item.size)}" class="w-full h-full object-cover" />
+            </button>
+          `;
+        }
+        return `
+          <button type="button" data-action="quick-upload-image" data-id="${item.id}" title="Upload photo" aria-label="Upload photo for ${escapeHtml(item.code)}" class="upload-slot ${sizeClasses} rounded-lg flex items-center justify-center shrink-0 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+            </svg>
+          </button>
+        `;
+      }
+
+      function getVisibleItems() {
+        const q = searchQuery.trim().toLowerCase();
+        const list = items.filter(item => {
+          if (filterMode === "out" && item.qty !== 0) return false;
+          if (filterMode === "low" && (item.qty === 0 || item.qty > LOW_THRESHOLD)) return false;
+          if (q) {
+            const hay = (item.code + " " + item.size).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        list.sort((a, b) => {
+          if (sortMode === "qty-asc") return a.qty - b.qty || a.code.localeCompare(b.code);
+          if (sortMode === "qty-desc") return b.qty - a.qty || a.code.localeCompare(b.code);
+          if (sortMode === "recent") return (b.updatedAt || 0) - (a.updatedAt || 0);
+          const codeCmp = a.code.localeCompare(b.code, undefined, { numeric: true });
+          if (codeCmp !== 0) return codeCmp;
+          return a.size.localeCompare(b.size, undefined, { numeric: true });
+        });
+        return list;
+      }
+
+      function render() {
+        const totalItems = items.length;
+        const totalQty = items.reduce((sum, it) => sum + it.qty, 0);
+        const lowOrOut = items.filter(it => it.qty <= LOW_THRESHOLD).length;
+
+        document.getElementById("headerStats").textContent =
+          totalItems + (totalItems === 1 ? " item" : " items") + " · " + totalQty.toLocaleString() + " total qty";
+        document.getElementById("statItems").textContent = totalItems.toLocaleString();
+        document.getElementById("statTotalQty").textContent = totalQty.toLocaleString();
+        document.getElementById("statLowOut").textContent = lowOrOut.toLocaleString();
+
+        const visible = getVisibleItems();
+        const tbody = document.getElementById("stockTableBody");
+        const mobileList = document.getElementById("stockMobileList");
+        const emptyState = document.getElementById("emptyState");
+
+        if (visible.length === 0) {
+          tbody.innerHTML = "";
+          mobileList.innerHTML = "";
+          emptyState.classList.remove("hidden");
+          document.getElementById("emptyTitle").textContent =
+            items.length === 0 ? "Your stock list is empty" : "No matching items";
+          document.getElementById("emptySubtitle").textContent =
+            items.length === 0
+              ? "Enter an Item Code, Size, and Qty above to add your first item."
+              : "Try a different search or filter.";
+          return;
+        }
+
+        emptyState.classList.add("hidden");
+
+        tbody.innerHTML = visible.map(it => `
+          <tr class="surface-hover transition-colors" data-row-id="${it.id}">
+            <td class="py-2.5 pl-4 pr-2">${renderThumbHtml(it, "w-11 h-11")}</td>
+            <td class="py-2.5 px-3 font-mono font-semibold text-sm">${escapeHtml(it.code)}</td>
+            <td class="py-2.5 px-3">
+              <span class="inline-block text-xs font-medium px-2.5 py-0.5 rounded-md bg-[var(--background)] border border-[var(--border)]">${escapeHtml(it.size)}</span>
+            </td>
+            <td class="py-2.5 px-3 text-right">
+              <span class="inline-block min-w-[44px] text-center text-sm font-semibold tabular-nums px-2.5 py-0.5 rounded-full ${qtyBadgeClass(it.qty)}">${it.qty}</span>
+            </td>
+            <td class="py-2.5 px-4">
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-action="step" data-id="${it.id}" data-delta="-1" class="btn-sub w-8 h-8 rounded-lg text-xs font-semibold disabled:opacity-35" ${it.qty <= 0 ? "disabled" : ""} title="Subtract 1">−1</button>
+                <button type="button" data-action="step" data-id="${it.id}" data-delta="1" class="btn-add w-8 h-8 rounded-lg text-xs font-semibold" title="Add 1">+1</button>
+                <div class="flex items-center gap-1 ml-1.5 pl-2.5 border-l border-[var(--card-border)]">
+                  <input type="number" min="1" step="1" placeholder="Qty" aria-label="Custom quantity for ${escapeHtml(it.code)} size ${escapeHtml(it.size)}" data-custom-input="${it.id}" class="input-field w-16 h-8 px-2 rounded-lg text-xs tabular-nums text-center" />
+                  <button type="button" data-action="custom-sub" data-id="${it.id}" class="btn-sub h-8 px-2.5 rounded-lg text-xs font-medium disabled:opacity-35" ${it.qty <= 0 ? "disabled" : ""} title="Subtract custom amount">− Sub</button>
+                  <button type="button" data-action="custom-add" data-id="${it.id}" class="btn-add h-8 px-2.5 rounded-lg text-xs font-medium" title="Add custom amount">+ Add</button>
+                </div>
+              </div>
+            </td>
+            <td class="py-2.5 px-4 text-right whitespace-nowrap">
+              <button type="button" data-action="edit" data-id="${it.id}" class="btn-ghost p-1.5 rounded-md" title="Edit" aria-label="Edit">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" /></svg>
+              </button>
+              <button type="button" data-action="delete" data-id="${it.id}" class="btn-ghost p-1.5 rounded-md hover:text-[var(--error)]" title="Delete" aria-label="Delete">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
+              </button>
+            </td>
+          </tr>
+        `).join("");
+
+        mobileList.innerHTML = visible.map(it => `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3" data-card-id="${it.id}">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${renderThumbHtml(it, "w-12 h-12")}
+                <div class="min-w-0">
+                  <div class="font-mono font-semibold text-sm truncate">${escapeHtml(it.code)}</div>
+                  <div class="mt-0.5">
+                    <span class="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--background)] border border-[var(--border)]">Size ${escapeHtml(it.size)}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-xs text-[var(--muted-foreground)]">Qty</span>
+                <span class="min-w-[38px] text-center text-sm font-semibold tabular-nums px-2 py-0.5 rounded-full ${qtyBadgeClass(it.qty)}">${it.qty}</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-action="step" data-id="${it.id}" data-delta="-1" class="btn-sub flex-1 h-9 rounded-lg text-xs font-semibold disabled:opacity-35" ${it.qty <= 0 ? "disabled" : ""}>−1</button>
+              <button type="button" data-action="step" data-id="${it.id}" data-delta="1" class="btn-add flex-1 h-9 rounded-lg text-xs font-semibold">+1</button>
+              <input type="number" min="1" step="1" placeholder="Amt" aria-label="Custom amount" data-custom-input-mobile="${it.id}" class="input-field w-16 h-9 px-2 rounded-lg text-xs tabular-nums text-center" />
+              <button type="button" data-action="custom-sub-mobile" data-id="${it.id}" class="btn-sub h-9 px-2.5 rounded-lg text-xs font-medium disabled:opacity-35" ${it.qty <= 0 ? "disabled" : ""}>−</button>
+              <button type="button" data-action="custom-add-mobile" data-id="${it.id}" class="btn-add h-9 px-2.5 rounded-lg text-xs font-medium">+</button>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-1.5 border-t border-[var(--card-border)]">
+              <button type="button" data-action="edit" data-id="${it.id}" class="btn-ghost px-2 py-1 rounded text-xs">Edit</button>
+              <button type="button" data-action="delete" data-id="${it.id}" class="btn-ghost px-2 py-1 rounded text-xs text-[var(--error)]">Delete</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      // Sync Add-Bar photo preview UI
+      function syncAddImageUi() {
+        const preview = document.getElementById("addImagePreview");
+        const icon = document.getElementById("addImageIcon");
+        const clearBtn = document.getElementById("clearAddImageBtn");
+        if (pendingAddImage) {
+          preview.src = pendingAddImage;
+          preview.classList.remove("hidden");
+          icon.classList.add("hidden");
+          clearBtn.classList.remove("hidden");
+        } else {
+          preview.removeAttribute("src");
+          preview.classList.add("hidden");
+          icon.classList.remove("hidden");
+          clearBtn.classList.add("hidden");
+        }
+      }
+
+      // Sync Edit-Modal photo preview UI
+      function syncEditImageUi() {
+        const preview = document.getElementById("editImagePreview");
+        const placeholder = document.getElementById("editImagePlaceholder");
+        const removeBtn = document.getElementById("removeEditImageBtn");
+        if (pendingEditImage) {
+          preview.src = pendingEditImage;
+          preview.classList.remove("hidden");
+          placeholder.classList.add("hidden");
+          removeBtn.classList.remove("hidden");
+        } else {
+          preview.removeAttribute("src");
+          preview.classList.add("hidden");
+          placeholder.classList.remove("hidden");
+          removeBtn.classList.add("hidden");
+        }
+      }
+
+      function adjustQty(id, delta) {
+        const item = items.find(x => x.id === id);
+        if (!item || !delta) return;
+        const prev = item.qty;
+        const next = Math.max(0, prev + delta);
+        if (next === prev) {
+          showToast(item.code + " (" + item.size + ") is already at 0");
+          return;
+        }
+        const actualDelta = next - prev;
+        item.qty = next;
+        item.updatedAt = Date.now();
+        saveItems();
+        render();
+
+        const sign = actualDelta > 0 ? "+" : "−";
+        showToast(
+          item.code + " (" + item.size + "): " + sign + Math.abs(actualDelta) + " → Qty " + next,
+          () => {
+            item.qty = prev;
+            item.updatedAt = Date.now();
+            saveItems();
+            render();
+          }
+        );
+      }
+
+      // Image input handlers
+      document.getElementById("addImageInput").addEventListener("change", async e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          pendingAddImage = await compressImageFile(file);
+          syncAddImageUi();
+        } catch (err) {
+          showToast(err.message || "Could not load image");
+        }
+        e.target.value = "";
+      });
+
+      document.getElementById("clearAddImageBtn").addEventListener("click", () => {
+        pendingAddImage = "";
+        syncAddImageUi();
+      });
+
+      document.getElementById("editImageInput").addEventListener("change", async e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          pendingEditImage = await compressImageFile(file);
+          syncEditImageUi();
+        } catch (err) {
+          showToast(err.message || "Could not load image");
+        }
+        e.target.value = "";
+      });
+
+      document.getElementById("removeEditImageBtn").addEventListener("click", () => {
+        pendingEditImage = "";
+        syncEditImageUi();
+      });
+
+      document.getElementById("rowImageInput").addEventListener("change", async e => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!file || !rowUploadTargetId) return;
+        const item = items.find(x => x.id === rowUploadTargetId);
+        rowUploadTargetId = null;
+        if (!item) return;
+
+        try {
+          const dataUrl = await compressImageFile(file);
+          const prevImg = item.image || "";
+          item.image = dataUrl;
+          item.updatedAt = Date.now();
+          if (saveItems()) {
+            render();
+            if (lightboxItemId === item.id) {
+              document.getElementById("lightboxImg").src = dataUrl;
+            }
+            showToast("Photo updated for " + item.code + " (" + item.size + ")", () => {
+              item.image = prevImg;
+              saveItems();
+              render();
+              if (lightboxItemId === item.id && !prevImg) closeImageModal();
+            });
+          } else {
+            item.image = prevImg;
+          }
+        } catch (err) {
+          showToast(err.message || "Could not load image");
+        }
+      });
+
+      // Add Item
+      document.getElementById("addItemForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const codeEl = document.getElementById("addCode");
+        const sizeEl = document.getElementById("addSize");
+        const qtyEl = document.getElementById("addQty");
+
+        const code = codeEl.value.trim().toUpperCase();
+        const size = sizeEl.value.trim().toUpperCase();
+        const qty = Math.max(0, parseInt(qtyEl.value, 10) || 0);
+        if (!code || !size) return;
+
+        const existing = items.find(x => x.code === code && x.size === size);
+        if (existing) {
+          const prevQty = existing.qty;
+          const prevImg = existing.image || "";
+          existing.qty += qty;
+          if (pendingAddImage) existing.image = pendingAddImage;
+          existing.updatedAt = Date.now();
+          if (saveItems()) {
+            render();
+            showToast("Added +" + qty + " to " + code + " (" + size + ") → Qty " + existing.qty, () => {
+              existing.qty = prevQty;
+              existing.image = prevImg;
+              saveItems();
+              render();
+            });
+          } else {
+            existing.qty = prevQty;
+            existing.image = prevImg;
+          }
+        } else {
+          const newItem = { id: uid(), code, size, qty, image: pendingAddImage, updatedAt: Date.now() };
+          items.unshift(newItem);
+          if (saveItems()) {
+            render();
+            showToast("Added " + code + " (" + size + ") · Qty " + qty, () => {
+              items = items.filter(x => x.id !== newItem.id);
+              saveItems();
+              render();
+            });
+          } else {
+            items.shift();
+          }
+        }
+
+        codeEl.value = "";
+        sizeEl.value = "";
+        qtyEl.value = "1";
+        pendingAddImage = "";
+        syncAddImageUi();
+        codeEl.focus();
+      });
+
+      // Lightbox Modal
+      function openImageModal(item) {
+        lightboxItemId = item.id;
+        document.getElementById("imageModalTitle").textContent = item.code + " · Size " + item.size + " · Qty " + item.qty;
+        document.getElementById("lightboxImg").src = item.image;
+        document.getElementById("imageModal").classList.remove("hidden");
+      }
+
+      function closeImageModal() {
+        lightboxItemId = null;
+        document.getElementById("imageModal").classList.add("hidden");
+      }
+
+      document.getElementById("closeImageModalBtn").addEventListener("click", closeImageModal);
+      document.getElementById("lightboxDoneBtn").addEventListener("click", closeImageModal);
+      document.getElementById("imageModal").addEventListener("click", e => {
+        if (e.target.id === "imageModal") closeImageModal();
+      });
+
+      document.getElementById("lightboxReplaceBtn").addEventListener("click", () => {
+        if (!lightboxItemId) return;
+        rowUploadTargetId = lightboxItemId;
+        document.getElementById("rowImageInput").click();
+      });
+
+      document.getElementById("lightboxRemoveBtn").addEventListener("click", () => {
+        if (!lightboxItemId) return;
+        const item = items.find(x => x.id === lightboxItemId);
+        if (!item) return;
+        const prevImg = item.image;
+        item.image = "";
+        item.updatedAt = Date.now();
+        saveItems();
+        closeImageModal();
+        render();
+        showToast("Removed photo from " + item.code + " (" + item.size + ")", () => {
+          item.image = prevImg;
+          saveItems();
+          render();
+        });
+      });
+
+      // Delegated row/card actions
+      document.addEventListener("click", e => {
+        const btn = e.target.closest("[data-action]");
+        if (!btn) return;
+        const action = btn.getAttribute("data-action");
+        const id = btn.getAttribute("data-id");
+
+        if (action === "step") {
+          const delta = parseInt(btn.getAttribute("data-delta"), 10);
+          adjustQty(id, delta);
+        } else if (action === "custom-sub" || action === "custom-add") {
+          const input = document.querySelector('[data-custom-input="' + id + '"]');
+          const val = parseInt(input && input.value, 10);
+          const amt = val > 0 ? val : 1;
+          adjustQty(id, action === "custom-add" ? amt : -amt);
+          if (input) input.value = "";
+        } else if (action === "custom-sub-mobile" || action === "custom-add-mobile") {
+          const input = document.querySelector('[data-custom-input-mobile="' + id + '"]');
+          const val = parseInt(input && input.value, 10);
+          const amt = val > 0 ? val : 1;
+          adjustQty(id, action === "custom-add-mobile" ? amt : -amt);
+          if (input) input.value = "";
+        } else if (action === "quick-upload-image") {
+          rowUploadTargetId = id;
+          document.getElementById("rowImageInput").click();
+        } else if (action === "preview-image") {
+          const item = items.find(x => x.id === id);
+          if (item && item.image) openImageModal(item);
+        } else if (action === "edit") {
+          const item = items.find(x => x.id === id);
+          if (!item) return;
+          document.getElementById("editId").value = item.id;
+          document.getElementById("editCode").value = item.code;
+          document.getElementById("editSize").value = item.size;
+          document.getElementById("editQty").value = item.qty;
+          pendingEditImage = item.image || "";
+          syncEditImageUi();
+          document.getElementById("editModal").classList.remove("hidden");
+          setTimeout(() => document.getElementById("editCode").focus(), 30);
+        } else if (action === "delete") {
+          const idx = items.findIndex(x => x.id === id);
+          if (idx === -1) return;
+          const removed = items.splice(idx, 1)[0];
+          saveItems();
+          render();
+          showToast("Deleted " + removed.code + " (" + removed.size + ")", () => {
+            items.splice(idx, 0, removed);
+            saveItems();
+            render();
+          });
+        }
+      });
+
+      // Edit Modal
+      function closeEditModal() {
+        document.getElementById("editModal").classList.add("hidden");
+      }
+      document.getElementById("closeEditModalBtn").addEventListener("click", closeEditModal);
+      document.getElementById("cancelEditBtn").addEventListener("click", closeEditModal);
+      document.getElementById("editModal").addEventListener("click", e => {
+        if (e.target.id === "editModal") closeEditModal();
+      });
+
+      document.getElementById("editItemForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const id = document.getElementById("editId").value;
+        const item = items.find(x => x.id === id);
+        if (!item) return;
+        const prev = Object.assign({}, item);
+        item.code = document.getElementById("editCode").value.trim().toUpperCase();
+        item.size = document.getElementById("editSize").value.trim().toUpperCase();
+        item.qty = Math.max(0, parseInt(document.getElementById("editQty").value, 10) || 0);
+        item.image = pendingEditImage;
+        item.updatedAt = Date.now();
+        if (saveItems()) {
+          closeEditModal();
+          render();
+          showToast("Updated " + item.code + " (" + item.size + ")");
+        } else {
+          Object.assign(item, prev);
+        }
+      });
+
+      // Search, Filter & Sort
+      document.getElementById("searchInput").addEventListener("input", e => {
+        searchQuery = e.target.value;
+        render();
+      });
+
+      document.querySelectorAll("[data-filter]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          filterMode = btn.getAttribute("data-filter");
+          document.querySelectorAll("[data-filter]").forEach(b => {
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+          });
+          render();
+        });
+      });
+
+      document.getElementById("sortSelect").addEventListener("change", e => {
+        sortMode = e.target.value;
+        render();
+      });
+
+      // Download 100% Offline Standalone HTML (works on iPhone/Desktop with zero external CDN dependencies)
+      function buildStandaloneHtml(seedItems) {
+        const safeJson = JSON.stringify(seedItems).replace(/</g, "\\u003c");
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Stock Tracker" />
+  <title>Stock Tracker</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --border: #e2e5ec;
+      --fg: #111827;
+      --muted: #6b7280;
+      --primary: #111827;
+      --primary-fg: #ffffff;
+      --ok: #15803d;
+      --ok-bg: rgba(21, 128, 61, 0.12);
+      --ok-bd: rgba(21, 128, 61, 0.28);
+      --warn: #b45309;
+      --warn-bg: rgba(180, 83, 9, 0.14);
+      --err: #dc2626;
+      --err-bg: rgba(220, 38, 38, 0.12);
+      --err-bd: rgba(220, 38, 38, 0.28);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1115;
+        --card: #171a21;
+        --border: #2a2f3a;
+        --fg: #f3f4f6;
+        --muted: #9ca3af;
+        --primary: #f3f4f6;
+        --primary-fg: #111827;
+        --ok: #4ade80;
+        --ok-bg: rgba(74, 222, 128, 0.14);
+        --ok-bd: rgba(74, 222, 128, 0.30);
+        --warn: #fbbf24;
+        --warn-bg: rgba(251, 191, 36, 0.16);
+        --err: #f87171;
+        --err-bg: rgba(248, 113, 113, 0.15);
+        --err-bd: rgba(248, 113, 113, 0.32);
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      padding: calc(16px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
+      min-height: 100vh;
+    }
+    .wrap { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .stat-val { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    label.lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+    input, select, button { font-family: inherit; }
+    .inp {
+      width: 100%; height: 42px; padding: 0 11px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+      font-size: 16px; outline: none;
+    }
+    .inp:focus { border-color: var(--primary); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; }
+    .upper { text-transform: uppercase; }
+    .btn {
+      height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card); color: var(--fg); font-size: 13px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .btn-sub { background: var(--err-bg); color: var(--err); border-color: var(--err-bd); }
+    .btn-add { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bd); }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .add-grid { display: grid; grid-template-columns: 46px 1fr 1fr; gap: 8px; align-items: end; }
+    .add-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; align-items: end; }
+    @media (min-width: 640px) {
+      .add-form { display: grid; grid-template-columns: 46px 2fr 1.2fr 92px 96px; gap: 8px; align-items: end; }
+      .add-grid, .add-bottom { display: contents; }
+      .inp { font-size: 14px; height: 40px; }
+    }
+    .photo-slot {
+      width: 46px; height: 46px; border-radius: 10px; border: 1px dashed var(--border);
+      background: var(--bg); color: var(--muted); display: flex; align-items: center;
+      justify-content: center; cursor: pointer; overflow: hidden; position: relative; padding: 0;
+    }
+    .photo-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-wrap { position: relative; width: 46px; height: 46px; }
+    .clear-x {
+      position: absolute; top: -6px; right: -6px; width: 18px; height: 18px;
+      border-radius: 99px; border: none; background: var(--fg); color: var(--bg);
+      font-size: 12px; line-height: 1; cursor: pointer; display: none;
+    }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .chip {
+      height: 34px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--border);
+      background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .item-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .item-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .item-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 15px; }
+    .size-pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg); margin-top: 3px; }
+    .qty-badge { min-width: 44px; text-align: center; font-size: 15px; font-weight: 700; padding: 4px 10px; border-radius: 99px; font-variant-numeric: tabular-nums; }
+    .q-ok { background: var(--ok-bg); color: var(--ok); }
+    .q-warn { background: var(--warn-bg); color: var(--warn); }
+    .q-err { background: var(--err-bg); color: var(--err); }
+    .controls { display: grid; grid-template-columns: 1fr 1fr 68px 46px 46px; gap: 6px; align-items: center; }
+    .controls .btn { height: 40px; padding: 0 8px; }
+    .amt-inp { height: 40px; text-align: center; padding: 0 6px; }
+    .item-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .item-foot .btn { height: 30px; font-size: 12px; padding: 0 10px; }
+    .empty { text-align: center; padding: 34px 16px; color: var(--muted); font-size: 13px; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 390px; overflow: hidden; }
+    .modal-hd { padding: 13px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 14px; }
+    .modal-bd { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-ft { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+    .lightbox-img { max-width: 100%; max-height: 58vh; border-radius: 10px; object-fit: contain; display: block; margin: 0 auto; }
+    .toast-box { position: fixed; left: 14px; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 60; display: flex; flex-direction: column; gap: 8px; pointer-events: none; align-items: center; }
+    .toast { pointer-events: auto; max-width: 420px; width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+    .undo-btn { background: none; border: none; color: #2563eb; font-weight: 700; font-size: 13px; cursor: pointer; }
+    input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <input id="rowImg" type="file" accept="image/*" class="hidden" />
+  <div class="wrap">
+    <header class="header">
+      <div>
+        <h1>Stock Tracker</h1>
+        <div class="sub" id="hdStats">0 items · 0 total qty</div>
+      </div>
+      <div class="row">
+        <button id="csvBtn" type="button" class="btn">CSV</button>
+        <button id="clearBtn" type="button" class="btn btn-ghost">Clear All</button>
+      </div>
+    </header>
+
+    <section class="stats">
+      <div class="stat"><div class="stat-label">Items</div><div class="stat-val" id="sItems">0</div></div>
+      <div class="stat"><div class="stat-label">Total Qty</div><div class="stat-val" id="sQty">0</div></div>
+      <div class="stat"><div class="stat-label">Out / Low</div><div class="stat-val" id="sLow">0</div></div>
+    </section>
+
+    <section class="card">
+      <form id="addForm" class="add-form">
+        <div class="add-grid">
+          <div>
+            <label class="lbl">Photo</label>
+            <div class="thumb-wrap">
+              <label for="addImg" class="photo-slot" title="Upload photo">
+                <span id="addImgIcon" style="font-size:18px;">📷</span>
+                <img id="addImgPrev" class="hidden" alt="Preview" />
+              </label>
+              <button id="clearAddImg" type="button" class="clear-x" aria-label="Remove">×</button>
+              <input id="addImg" type="file" accept="image/*" class="hidden" />
+            </div>
+          </div>
+          <div>
+            <label for="fCode" class="lbl">Item Code</label>
+            <input id="fCode" class="inp mono" required placeholder="A-101" autocomplete="off" />
+          </div>
+          <div>
+            <label for="fSize" class="lbl">Size</label>
+            <input id="fSize" class="inp upper" list="szList" required placeholder="M, 42" autocomplete="off" />
+            <datalist id="szList"><option value="XS"><option value="S"><option value="M"><option value="L"><option value="XL"><option value="XXL"><option value="38"><option value="39"><option value="40"><option value="41"><option value="42"><option value="43"><option value="44"></datalist>
+          </div>
+        </div>
+        <div class="add-bottom">
+          <div>
+            <label for="fQty" class="lbl">Qty</label>
+            <input id="fQty" type="number" min="0" step="1" value="1" required class="inp" />
+          </div>
+          <button type="submit" class="btn btn-primary" style="height:42px;width:100%;">+ Add</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="row" style="justify-content:space-between;">
+      <input id="qSearch" type="search" class="inp" placeholder="Search item code or size..." style="flex:1;min-width:170px;" />
+      <div class="chips">
+        <button type="button" class="chip active" data-f="all">All</button>
+        <button type="button" class="chip" data-f="low">Low ≤5</button>
+        <button type="button" class="chip" data-f="out">Out 0</button>
+      </div>
+    </section>
+
+    <section id="list" class="list"></section>
+    <section id="empty" class="card empty hidden">No items found. Add an Item Code, Size, and Qty above.</section>
+  </div>
+
+  <div id="editModal" class="modal-bg">
+    <div class="modal">
+      <div class="modal-hd"><span>Edit Item</span><button id="eClose" type="button" class="btn btn-ghost" style="height:28px;padding:0 8px;">✕</button></div>
+      <form id="editForm">
+        <div class="modal-bd">
+          <input type="hidden" id="eId" />
+          <div class="row">
+            <div class="photo-slot" style="width:56px;height:56px;cursor:default;">
+              <span id="eImgIcon" style="font-size:20px;">📷</span>
+              <img id="eImgPrev" class="hidden" alt="Preview" />
+            </div>
+            <div class="row">
+              <label for="eImg" class="btn" style="cursor:pointer;">Upload Photo</label>
+              <button id="eImgRm" type="button" class="btn btn-ghost hidden">Remove</button>
+              <input id="eImg" type="file" accept="image/*" class="hidden" />
+            </div>
+          </div>
+          <div><label for="eCode" class="lbl">Item Code</label><input id="eCode" class="inp mono" required /></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><label for="eSize" class="lbl">Size</label><input id="eSize" class="inp upper" list="szList" required /></div>
+            <div><label for="eQty" class="lbl">Qty</label><input id="eQty" type="number" min="0" step="1" class="inp" required /></div>
+          </div>
+        </div>
+        <div class="modal-ft">
+          <button id="eCancel" type="button" class="btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="imgModal" class="modal-bg">
+    <div class="modal">
+      <div class="modal-hd"><span id="imgTitle" class="mono"></span><button id="imgClose" type="button" class="btn btn-ghost" style="height:28px;padding:0 8px;">✕</button></div>
+      <div class="modal-bd" style="background:var(--bg);"><img id="imgFull" class="lightbox-img" alt="Item photo" /></div>
+      <div class="modal-ft" style="justify-content:space-between;">
+        <button id="imgRm" type="button" class="btn btn-ghost" style="color:var(--err);">Remove</button>
+        <div class="row">
+          <button id="imgChg" type="button" class="btn">Change</button>
+          <button id="imgDone" type="button" class="btn btn-primary">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toast-box"></div>
+
+  <script>
+    (function(){
+      var KEY = "iphone_stock_tracker_v1";
+      var SEED = ${safeJson};
+      var items = [];
+      try { var s = localStorage.getItem(KEY); items = s ? JSON.parse(s) : SEED; if (!Array.isArray(items)) items = SEED; } catch(e) { items = SEED; }
+      var filter = "all", query = "", addImgData = "", editImgData = "", rowTargetId = null, boxId = null;
+
+      function save() { try { localStorage.setItem(KEY, JSON.stringify(items)); return true; } catch(e) { toast("Storage full — remove unused photos"); return false; } }
+      function esc(v) { return String(v == null ? "" : v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+      function compress(file) {
+        return new Promise(function(res, rej){
+          if (!file || !file.type.startsWith("image/")) return rej("Invalid image");
+          var r = new FileReader();
+          r.onload = function(){
+            var im = new Image();
+            im.onload = function(){
+              var w = im.width, h = im.height, m = 400;
+              if (w > m || h > m) { if (w >= h) { h = Math.round(h*m/w); w = m; } else { w = Math.round(w*m/h); h = m; } }
+              var c = document.createElement("canvas"); c.width = Math.max(1,w); c.height = Math.max(1,h);
+              var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0,0,c.width,c.height); ctx.drawImage(im,0,0,c.width,c.height);
+              res(c.toDataURL("image/jpeg", 0.8));
+            };
+            im.onerror = function(){ rej("Invalid image"); };
+            im.src = String(r.result);
+          };
+          r.readAsDataURL(file);
+        });
+      }
+      function toast(msg, undo) {
+        var box = document.getElementById("toasts"), d = document.createElement("div");
+        d.className = "toast";
+        var sp = document.createElement("span"); sp.textContent = msg; d.appendChild(sp);
+        if (undo) {
+          var b = document.createElement("button"); b.className = "undo-btn"; b.textContent = "Undo";
+          b.onclick = function(){ undo(); d.remove(); }; d.appendChild(b);
+        }
+        box.appendChild(d);
+        setTimeout(function(){ d.remove(); }, 3800);
+      }
+      function render() {
+        var totQty = items.reduce(function(a,b){ return a + b.qty; }, 0);
+        var lowOut = items.filter(function(x){ return x.qty <= 5; }).length;
+        document.getElementById("hdStats").textContent = items.length + " items · " + totQty + " total qty";
+        document.getElementById("sItems").textContent = items.length;
+        document.getElementById("sQty").textContent = totQty;
+        document.getElementById("sLow").textContent = lowOut;
+        var q = query.trim().toLowerCase();
+        var vis = items.filter(function(it){
+          if (filter === "out" && it.qty !== 0) return false;
+          if (filter === "low" && (it.qty === 0 || it.qty > 5)) return false;
+          if (q && (it.code + " " + it.size).toLowerCase().indexOf(q) === -1) return false;
+          return true;
+        }).sort(function(a,b){
+          var c = a.code.localeCompare(b.code, undefined, { numeric: true });
+          return c !== 0 ? c : a.size.localeCompare(b.size, undefined, { numeric: true });
+        });
+        var el = document.getElementById("list"), emp = document.getElementById("empty");
+        if (!vis.length) { el.innerHTML = ""; emp.classList.remove("hidden"); return; }
+        emp.classList.add("hidden");
+        el.innerHTML = vis.map(function(it){
+          var qCls = it.qty <= 0 ? "q-err" : (it.qty <= 5 ? "q-warn" : "q-ok");
+          var thumb = it.image
+            ? '<button type="button" class="photo-slot" style="border-style:solid;" data-act="view" data-id="'+it.id+'"><img src="'+it.image+'" alt="'+esc(it.code)+'" /></button>'
+            : '<button type="button" class="photo-slot" data-act="up" data-id="'+it.id+'" title="Add photo"><span style="font-size:17px;">📷</span></button>';
+          return '<div class="item-card"><div class="item-top"><div class="item-left">'+thumb+'<div><div class="code">'+esc(it.code)+'</div><span class="size-pill">Size '+esc(it.size)+'</span></div></div><span class="qty-badge '+qCls+'">'+it.qty+'</span></div><div class="controls"><button type="button" class="btn btn-sub" data-act="step" data-d="-1" data-id="'+it.id+'"'+(it.qty<=0?' disabled':'')+'>−1</button><button type="button" class="btn btn-add" data-act="step" data-d="1" data-id="'+it.id+'">+1</button><input type="number" min="1" step="1" placeholder="Amt" class="inp amt-inp" data-amt="'+it.id+'" /><button type="button" class="btn btn-sub" data-act="csub" data-id="'+it.id+'"'+(it.qty<=0?' disabled':'')+'>−</button><button type="button" class="btn btn-add" data-act="cadd" data-id="'+it.id+'">+</button></div><div class="item-foot"><button type="button" class="btn btn-ghost" data-act="edit" data-id="'+it.id+'">Edit</button><button type="button" class="btn btn-ghost" style="color:var(--err);" data-act="del" data-id="'+it.id+'">Delete</button></div></div>';
+        }).join("");
+      }
+      function adj(id, delta) {
+        var it = items.find(function(x){ return x.id === id; });
+        if (!it || !delta) return;
+        var prev = it.qty, next = Math.max(0, prev + delta);
+        if (next === prev) return;
+        it.qty = next; save(); render();
+        toast(it.code+" ("+it.size+"): "+(next>prev?"+":"−")+Math.abs(next-prev)+" → "+next, function(){ it.qty = prev; save(); render(); });
+      }
+      function syncAddImg() {
+        var p = document.getElementById("addImgPrev"), ic = document.getElementById("addImgIcon"), x = document.getElementById("clearAddImg");
+        if (addImgData) { p.src = addImgData; p.classList.remove("hidden"); ic.classList.add("hidden"); x.style.display = "block"; }
+        else { p.classList.add("hidden"); ic.classList.remove("hidden"); x.style.display = "none"; }
+      }
+      function syncEditImg() {
+        var p = document.getElementById("eImgPrev"), ic = document.getElementById("eImgIcon"), rm = document.getElementById("eImgRm");
+        if (editImgData) { p.src = editImgData; p.classList.remove("hidden"); ic.classList.add("hidden"); rm.classList.remove("hidden"); }
+        else { p.classList.add("hidden"); ic.classList.remove("hidden"); rm.classList.add("hidden"); }
+      }
+      document.getElementById("addImg").addEventListener("change", function(e){
+        var f = e.target.files && e.target.files[0]; e.target.value = "";
+        if (f) compress(f).then(function(d){ addImgData = d; syncAddImg(); }).catch(toast);
+      });
+      document.getElementById("clearAddImg").addEventListener("click", function(){ addImgData = ""; syncAddImg(); });
+      document.getElementById("eImg").addEventListener("change", function(e){
+        var f = e.target.files && e.target.files[0]; e.target.value = "";
+        if (f) compress(f).then(function(d){ editImgData = d; syncEditImg(); }).catch(toast);
+      });
+      document.getElementById("eImgRm").addEventListener("click", function(){ editImgData = ""; syncEditImg(); });
+      document.getElementById("rowImg").addEventListener("change", function(e){
+        var f = e.target.files && e.target.files[0]; e.target.value = "";
+        var id = rowTargetId; rowTargetId = null;
+        var it = items.find(function(x){ return x.id === id; });
+        if (!f || !it) return;
+        compress(f).then(function(d){
+          var prev = it.image || ""; it.image = d;
+          if (save()) { render(); if (boxId === it.id) document.getElementById("imgFull").src = d; toast("Photo saved"); }
+          else it.image = prev;
+        }).catch(toast);
+      });
+      document.getElementById("addForm").addEventListener("submit", function(e){
+        e.preventDefault();
+        var code = document.getElementById("fCode").value.trim().toUpperCase();
+        var size = document.getElementById("fSize").value.trim().toUpperCase();
+        var qty = Math.max(0, parseInt(document.getElementById("fQty").value, 10) || 0);
+        if (!code || !size) return;
+        var ex = items.find(function(x){ return x.code === code && x.size === size; });
+        if (ex) {
+          var pq = ex.qty, pi = ex.image || ""; ex.qty += qty; if (addImgData) ex.image = addImgData;
+          if (save()) { render(); toast("Added +"+qty+" to "+code+" ("+size+")", function(){ ex.qty = pq; ex.image = pi; save(); render(); }); }
+        } else {
+          var n = { id: "i"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), code: code, size: size, qty: qty, image: addImgData };
+          items.unshift(n);
+          if (save()) { render(); toast("Added "+code+" ("+size+")", function(){ items = items.filter(function(x){ return x.id !== n.id; }); save(); render(); }); }
+        }
+        document.getElementById("fCode").value = ""; document.getElementById("fSize").value = ""; document.getElementById("fQty").value = "1";
+        addImgData = ""; syncAddImg();
+      });
+      document.addEventListener("click", function(e){
+        var b = e.target.closest("[data-act]"); if (!b) return;
+        var act = b.getAttribute("data-act"), id = b.getAttribute("data-id");
+        if (act === "step") adj(id, parseInt(b.getAttribute("data-d"), 10));
+        else if (act === "csub" || act === "cadd") {
+          var inp = document.querySelector('[data-amt="'+id+'"]');
+          var v = parseInt(inp && inp.value, 10); var amt = v > 0 ? v : 1;
+          adj(id, act === "cadd" ? amt : -amt);
+          if (inp) inp.value = "";
+        } else if (act === "up") { rowTargetId = id; document.getElementById("rowImg").click(); }
+        else if (act === "view") {
+          var it = items.find(function(x){ return x.id === id; });
+          if (!it || !it.image) return;
+          boxId = it.id;
+          document.getElementById("imgTitle").textContent = it.code+" · Size "+it.size+" · Qty "+it.qty;
+          document.getElementById("imgFull").src = it.image;
+          document.getElementById("imgModal").classList.add("open");
+        } else if (act === "edit") {
+          var it2 = items.find(function(x){ return x.id === id; }); if (!it2) return;
+          document.getElementById("eId").value = it2.id; document.getElementById("eCode").value = it2.code;
+          document.getElementById("eSize").value = it2.size; document.getElementById("eQty").value = it2.qty;
+          editImgData = it2.image || ""; syncEditImg();
+          document.getElementById("editModal").classList.add("open");
+        } else if (act === "del") {
+          var idx = items.findIndex(function(x){ return x.id === id; }); if (idx === -1) return;
+          var rm = items.splice(idx, 1)[0]; save(); render();
+          toast("Deleted "+rm.code+" ("+rm.size+")", function(){ items.splice(idx, 0, rm); save(); render(); });
+        }
+      });
+      function closeEdit(){ document.getElementById("editModal").classList.remove("open"); }
+      function closeImg(){ boxId = null; document.getElementById("imgModal").classList.remove("open"); }
+      document.getElementById("eClose").onclick = closeEdit;
+      document.getElementById("eCancel").onclick = closeEdit;
+      document.getElementById("imgClose").onclick = closeImg;
+      document.getElementById("imgDone").onclick = closeImg;
+      document.getElementById("imgChg").onclick = function(){ if (boxId) { rowTargetId = boxId; document.getElementById("rowImg").click(); } };
+      document.getElementById("imgRm").onclick = function(){
+        var it = items.find(function(x){ return x.id === boxId; }); if (!it) return;
+        it.image = ""; save(); closeImg(); render(); toast("Photo removed");
+      };
+      document.getElementById("editForm").addEventListener("submit", function(e){
+        e.preventDefault();
+        var it = items.find(function(x){ return x.id === document.getElementById("eId").value; }); if (!it) return;
+        it.code = document.getElementById("eCode").value.trim().toUpperCase();
+        it.size = document.getElementById("eSize").value.trim().toUpperCase();
+        it.qty = Math.max(0, parseInt(document.getElementById("eQty").value, 10) || 0);
+        it.image = editImgData;
+        if (save()) { closeEdit(); render(); toast("Updated "+it.code); }
+      });
+      document.getElementById("qSearch").addEventListener("input", function(e){ query = e.target.value; render(); });
+      document.querySelectorAll("[data-f]").forEach(function(b){
+        b.onclick = function(){
+          filter = b.getAttribute("data-f");
+          document.querySelectorAll("[data-f]").forEach(function(x){ x.classList.toggle("active", x === b); });
+          render();
+        };
+      });
+      document.getElementById("csvBtn").onclick = function(){
+        var rows = ["item_code,size,qty"].concat(items.map(function(i){ return [i.code, i.size, i.qty].join(","); }));
+        var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.join("\\n")], { type: "text/csv" }));
+        a.download = "stock-tracker.csv"; a.click();
+      };
+      document.getElementById("clearBtn").onclick = function(){
+        if (!items.length) return;
+        var bak = items.slice(); items = []; save(); render();
+        toast("Cleared all items", function(){ items = bak; save(); render(); });
+      };
+      render();
+    })();
+  </scr` + `ipt>
+</body>
+</html>`;
+      }
+
+      document.getElementById("downloadAppBtn").addEventListener("click", () => {
+        const htmlDoc = buildStandaloneHtml(items);
+        const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "stock-tracker.html";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("Downloaded stock-tracker.html");
+      });
+
+      // Export CSV
+      document.getElementById("exportCsvBtn").addEventListener("click", () => {
+        const csvEscape = v => {
+          const s = String(v == null ? "" : v);
+          return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        };
+        const rows = ["item_code,size,qty", ...items.map(it => [it.code, it.size, it.qty].map(csvEscape).join(","))];
+        const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "stock-tracker.csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("Exported stock-tracker.csv");
+      });
+
+      // Clear All
+      document.getElementById("clearAllBtn").addEventListener("click", () => {
+        if (items.length === 0) return;
+        const backup = items.slice();
+        items = [];
+        saveItems();
+        render();
+        showToast("Cleared all items", () => {
+          items = backup;
+          saveItems();
+          render();
+        });
+      });
+
+      // Escape closes modals
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape") {
+          closeEditModal();
+          closeImageModal();
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
